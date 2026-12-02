@@ -3,6 +3,11 @@ const { randomUUID } = require("crypto");
 const { log } = require("./logger");
 
 const {
+  metricsMiddleware,
+  metricsHandler
+} = require("./metrics");
+
+const {
   validarProduto,
   criarProduto
 } = require("./services/produtoService");
@@ -11,10 +16,22 @@ const app = express();
 
 app.use(express.json());
 
+/*
+ * Middleware responsável pela coleta das métricas
+ * de requisições HTTP.
+ */
+app.use(metricsMiddleware);
+
+/*
+ * Middleware de observabilidade.
+ * Cria um Trace ID para cada requisição e registra
+ * método, rota, status HTTP e tempo de resposta.
+ */
 app.use((req, res, next) => {
   const inicio = Date.now();
 
-  req.traceId = req.headers["x-trace-id"] || randomUUID();
+  req.traceId =
+    req.headers["x-trace-id"] || randomUUID();
 
   res.setHeader("X-Trace-Id", req.traceId);
 
@@ -48,17 +65,33 @@ app.use((req, res, next) => {
   next();
 });
 
+/*
+ * Endpoint utilizado pelo Prometheus para coletar
+ * as métricas da aplicação DevStore.
+ */
+app.get("/metrics", metricsHandler);
+
 const produtos = [];
 
+/*
+ * Rota principal da API.
+ */
 app.get("/", (req, res) => {
   res.json({
     mensagem: "API DevStore funcionando com sucesso!"
   });
 });
 
+/*
+ * Cadastro de produtos.
+ */
 app.post("/produtos", (req, res) => {
   const { nome, preco } = req.body;
-  const validacao = validarProduto(nome, preco);
+
+  const validacao = validarProduto(
+    nome,
+    preco
+  );
 
   if (!validacao.valido) {
     log(
@@ -100,6 +133,9 @@ app.post("/produtos", (req, res) => {
   });
 });
 
+/*
+ * Listagem dos produtos cadastrados.
+ */
 app.get("/produtos", (req, res) => {
   res.json(produtos);
 });
