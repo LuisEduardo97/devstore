@@ -1,4 +1,5 @@
 const express = require("express");
+const helmet = require("helmet");
 const { randomUUID } = require("crypto");
 const { log } = require("./logger");
 
@@ -13,6 +14,38 @@ const {
 } = require("./services/produtoService");
 
 const app = express();
+
+/*
+ * Configurações de segurança HTTP.
+ * Remove informações desnecessárias sobre a tecnologia
+ * utilizada e adiciona cabeçalhos de proteção.
+ */
+app.disable("x-powered-by");
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        "upgrade-insecure-requests": null
+      }
+    }
+  })
+);
+
+/*
+ * Cabeçalhos adicionais de segurança.
+ */
+app.use((req, res, next) => {
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()"
+  );
+
+  res.setHeader("Cache-Control", "no-store");
+
+  next();
+});
 
 app.use(express.json());
 
@@ -138,6 +171,17 @@ app.post("/produtos", (req, res) => {
  */
 app.get("/produtos", (req, res) => {
   res.json(produtos);
+});
+
+/*
+ * Tratamento personalizado para rotas inexistentes.
+ * Evita a resposta 404 padrão do Express e mantém
+ * os cabeçalhos de segurança definidos pelo Helmet.
+ */
+app.use((req, res) => {
+  res.status(404).json({
+    mensagem: "Recurso não encontrado."
+  });
 });
 
 module.exports = app;

@@ -1,0 +1,7 @@
+rules:
+  - id: javascript-eval-inseguro
+    languages:
+      - javascript
+    message: "Uso inseguro de eval() detectado. Pode permitir execução de código arbitrário."
+    severity: ERROR
+    pattern: eval(...)
